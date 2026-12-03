@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AZZOUZ SciLab — الحساب العددي</title>
+<meta name="theme-color" content="#04060b">
+<style>
+:root{--bg:#04060b;--card:#0a1218;--line:#1d2b35;--txt:#e8f1ff;--dim:#8fa3b5;--g:#00e5a0;--b:#00b3ff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(700px 420px at 50% -10%,#0c2a24,#04060b 65%);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:14px 12px 40px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:17px;text-align:center;margin:4px 0 2px}
+.sub{color:var(--dim);font-size:12px;text-align:center;margin-bottom:14px;line-height:1.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:11px}
+.t{font-weight:700;font-size:13px;margin-bottom:8px}
+textarea,input,select{width:100%;background:#071016;border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:9px;font:inherit;font-size:12.5px;font-family:ui-monospace,monospace;direction:ltr;text-align:left}
+textarea{min-height:70px;resize:vertical}
+button{background:#0e1a21;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 11px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+button:active{transform:scale(.96);border-color:var(--g)}
+.m{background:linear-gradient(135deg,#00e5a0,#00b3ff);color:#04120c}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.out{margin-top:9px;background:#071016;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,monospace;font-size:12.5px;white-space:pre-wrap;direction:ltr;text-align:left;min-height:34px;color:#cfe3ee}
+label{font-size:11.5px;color:var(--dim);display:block;margin:6px 0 3px}
+</style></head>
+<body>
+<div class="wrap">
+  <h1>📐 SciLab — الحساب العددي</h1>
+  <div class="sub">مصفوفات، تفاضل وتكامل عددي، إحصاء، وتحويل وحدات. كلشي فالمتصفح بلا سيرفر.</div>
+
+  <div class="card">
+    <div class="t">1. المصفوفات</div>
+    <label>A (سطر لكل صف، القيم بالمسافة)</label>
+    <textarea id="ma">2 1
+1 3</textarea>
+    <label>B (اختياري، للمضروب A×B)</label>
+    <textarea id="mb">1 0
+0 1</textarea>
+    <div class="row">
+      <button data-m="det">det(A)</button>
+      <button data-m="inv">A⁻¹</button>
+      <button data-m="tr">Aᵀ</button>
+      <button data-m="mul" class="m">A×B</button>
+      <button data-m="add">A+B</button>
+    </div>
+    <div class="out" id="outM">—</div>
+  </div>
+
+  <div class="card">
+    <div class="t">2. التفاضل والتكامل العددي</div>
+    <label>الدالة f(x) — استعمل x، sin، cos، exp، ln، sqrt، ^</label>
+    <input id="fx" value="x^2 + 3*x">
+    <div class="row">
+      <input id="xa" value="1" style="max-width:110px">
+      <input id="xb" value="4" style="max-width:110px">
+      <button id="deriv">f′(x₀)</button>
+      <button id="integ" class="m">∫ f dx</button>
+    </div>
+    <div class="out" id="outC">—</div>
+  </div>
+
+  <div class="card">
+    <div class="t">3. الإحصاء</div>
+    <label>أرقام مفصولة بفواصل ولا مسافات</label>
+    <textarea id="data">2, 4, 4, 4, 5, 5, 7, 9</textarea>
+    <div class="row"><button id="stats" class="m">احسب</button></div>
+    <div class="out" id="outS">—</div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.getElementById(s);
+
+function parseM(txt) {
+  const rows = txt.trim().split(/\n+/).map(r => r.trim().split(/[\s,]+/).filter(Boolean).map(Number));
+  if (!rows.length || rows.some(r => r.some(isNaN))) throw new Error('قيم ماشي صحيحة');
+  const w = rows[0].length;
+  if (rows.some(r => r.length !== w)) throw new Error('الصفوف خاصهم نفس الطول');
+  return rows;
+}
+const fmtM = m => m.map(r => r.map(v => (Math.abs(v) < 1e-10 ? 0 : +v.toFixed(6))).join('\t')).join('\n');
+
+function det(m) {
+  const n = m.length;
+  if (n === 1) return m[0][0];
+  if (n === 2) return m[0][0] * m[1][1] - m[0][1] * m[1][0];
+  let s = 0;
+  for (let j = 0; j < n; j++) {
+    const sub = m.slice(1).map(r => r.filter((_, k) => k !== j));
+    s += (j % 2 ? -1 : 1) * m[0][j] * det(sub);
+  }
+  return s;
+}
+
+function inv(m) {
+  const n = m.length;
+  const a = m.map((r, i) => r.concat(Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))));
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let k = i + 1; k < n; k++) if (Math.abs(a[k][i]) > Math.abs(a[p][i])) p = k;
+    if (Math.abs(a[p][i]) < 1e-12) throw new Error('المصفوفة ما عندهاش معكوس (det=0)');
+    [a[i], a[p]] = [a[p], a[i]];
+    const piv = a[i][i];
+    for (let j = 0; j < 2 * n; j++) a[i][j] /= piv;
+    for (let k = 0; k < n; k++) {
+      if (k === i) continue;
+      const f = a[k][i];
+      for (let j = 0; j < 2 * n; j++) a[k][j] -= f * a[i][j];
+    }
+  }
+  return a.map(r => r.slice(n));
+}
+
+const mulM = (a, b) => a.map(r => b[0].map((_, j) => r.reduce((s, v, k) => s + v * b[k][j], 0)));
+const addM = (a, b) => a.map((r, i) => r.map((v, j) => v + b[i][j]));
+const trM = a => a[0].map((_, j) => a.map(r => r[j]));
+
+function compile(src) {
+  let s = String(src).replace(/\^/g, '**')
+    .replace(/\bln\(/g, 'Math.log(')
+    .replace(/\bsqrt\(/g, 'Math.sqrt(')
+    .replace(/\bsin\(/g, 'Math.sin(').replace(/\bcos\(/g, 'Math.cos(').replace(/\btan\(/g, 'Math.tan(')
+    .replace(/\bexp\(/g, 'Math.exp(').replace(/\babs\(/g, 'Math.abs(').replace(/\bpi\b/g, 'Math.PI');
+  if (!/^[0-9xX+\-*/%().,\sMathsincotaepxqrblnPIE]*$/.test(s.replace(/Math\.[a-zA-Z]+/g, ''))) throw new Error('الدالة فيها رموز ماشي مسموحة');
+  return new Function('x', 'with(Math){ return ' + s + '; }');
+}
+
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+  try {
+    const A = parseM($('ma').value);
+    const op = b.dataset.m;
+    let out = '';
+    if (op === 'det') out = 'det(A) = ' + (+det(A).toFixed(6));
+    else if (op === 'inv') out = fmtM(inv(A));
+    else if (op === 'tr') out = fmtM(trM(A));
+    else {
+      const B = parseM($('mb').value);
+      if (op === 'mul') out = fmtM(mulM(A, B));
+      if (op === 'add') out = fmtM(addM(A, B));
+    }
+    $('outM').textContent = out;
+  } catch (e) { $('outM').textContent = '⚠️ ' + e.message; }
+});
+
+$('deriv').onclick = () => {
+  try {
+    const f = compile($('fx').value), x0 = Number($('xa').value), h = 1e-5;
+    const d = (f(x0 + h) - f(x0 - h)) / (2 * h);
+    $('outC').textContent = 'f(x) = ' + $('fx').value + '\nf′(' + x0 + ') ≈ ' + d.toFixed(6);
+  } catch (e) { $('outC').textContent = '⚠️ ' + e.message; }
+};
+
+$('integ').onclick = () => {
+  try {
+    const f = compile($('fx').value);
+    const a = Number($('xa').value), b = Number($('xb').value), n = 2000;
+    if (n % 2) throw new Error('n خاصو يكون زوجي');
+    const h = (b - a) / n;
+    let s = f(a) + f(b);
+    for (let i = 1; i < n; i++) s += f(a + i * h) * (i % 2 ? 4 : 2);
+    const I = (h / 3) * s;
+    $('outC').textContent = '∫ من ' + a + ' لـ ' + b + ' لـ ' + $('fx').value + '\n≈ ' + I.toFixed(6) + '  (Simpson، ' + n + ' قطعة)';
+  } catch (e) { $('outC').textContent = '⚠️ ' + e.message; }
+};
+
+$('stats').onclick = () => {
+  const nums = $('data').value.split(/[\s,;]+/).filter(Boolean).map(Number).filter(v => !isNaN(v));
+  if (!nums.length) { $('outS').textContent = '⚠️ ما كاينش أرقام'; return; }
+  const n = nums.length;
+  const sorted = [...nums].sort((a, b) => a - b);
+  const mean = nums.reduce((a, b) => a + b, 0) / n;
+  const median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  const variance = nums.reduce((a, v) => a + (v - mean) ** 2, 0) / n;
+  $('outS').textContent = [
+    'n = ' + n,
+    'المتوسط = ' + mean.toFixed(4),
+    'الوسيط = ' + median.toFixed(4),
+    'الانحراف المعياري = ' + Math.sqrt(variance).toFixed(4),
+    'التباين = ' + variance.toFixed(4),
+    'الأدنى = ' + sorted[0] + ' · الأعلى = ' + sorted[n - 1],
+    'المدى = ' + (sorted[n - 1] - sorted[0])
+  ].join('\n');
+};
+</script>
+</body></html>

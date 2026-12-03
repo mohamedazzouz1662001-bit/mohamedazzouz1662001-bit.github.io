@@ -42,6 +42,11 @@ body{background:#04060b;color:#e8f1ff;font-family:system-ui,-apple-system,"Segoe
 #tinrow{display:flex;gap:6px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #16242e}
 #tinrow span{color:#00e5a0;font-family:monospace;font-size:12px}
 #tin{flex:1;background:transparent;border:0;outline:0;color:#d8e9ef;font:inherit;font-size:12.5px;min-width:0}
+
+#sysbar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:rgba(4,10,16,.85);border-top:1px solid #16242e;font-size:12px;color:#9fe8ff;flex-wrap:wrap;justify-content:center}
+#sysbar button{background:#0d1a22;border:1px solid #1d2b35;color:#9fe8ff;border-radius:9px;padding:6px 9px;font-size:12px;font-family:inherit;cursor:pointer}
+#sysbar input[type=range]{width:92px;accent-color:#00e5a0}
+#sysbar .sep{width:1px;height:18px;background:#1d2b35}
 </style></head>
 <body>
 <div id="desk">
@@ -52,6 +57,16 @@ body{background:#04060b;color:#e8f1ff;font-family:system-ui,-apple-system,"Segoe
   <div id="thead"><b>🖥️ طرفية</b><span class="sp"></span><span style="color:#7f97a5;font-size:11px">أوامر: help · ls · rss · xml · news · ma · clear</span><button id="tclose">✕</button></div>
   <div id="tout"></div>
   <div id="tinrow"><span>~$</span><input id="tin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="كتب أمر…"></div>
+</div>
+
+<div id="sysbar">
+  <button id="zout">🔍−</button><span id="zlbl">100%</span><button id="zin">🔍+</button>
+  <span class="sep"></span>
+  <button id="mute">🔊</button><input id="vol" type="range" min="0" max="100" value="35">
+  <span class="sep"></span>
+  <button id="mic">🎤 بحث صوتي</button>
+  <span class="sep"></span>
+  <button id="full">⛶ كامل</button>
 </div>
 
 <div id="dock">
@@ -75,6 +90,8 @@ const APPS = [
   { n: 'Terminal', e: '🖥️', u: './term.html' },
   { n: 'Hacker', e: '🟩', u: './hacker.html' },
   { n: 'Calc', e: '🧮', u: './calculator.html' },
+  { n: 'QLab كمي', e: '⚛️', u: './qlab.html' },
+  { n: 'SciLab عددي', e: '📐', u: './sci.html' },
   { n: 'Spy', e: '🕵️', u: './spy.html' },
   { n: 'Crawler', e: '🕷️', u: './crawler.html' },
   { n: 'Auto-Fixer', e: '🛠️', u: './auto-fixer.html' },
@@ -285,6 +302,128 @@ dock.appendChild(off);
 
   // كتحل أوتوماتيكيا
   setTimeout(() => { pane.classList.add('on'); }, 500);
+})();
+</script>
+<script>
+(function () {
+  /* ---------- التكبير والتصغير ---------- */
+  let Z = 1;
+  try { Z = Number(localStorage.getItem('azzouz-pc-zoom') || 1) || 1; } catch (e) {}
+  const zl = document.getElementById('zlbl');
+  function applyZoom(v) {
+    Z = Math.min(2, Math.max(0.6, Math.round(v * 10) / 10));
+    document.documentElement.style.zoom = Z;
+    zl.textContent = Math.round(Z * 100) + '%';
+    try { localStorage.setItem('azzouz-pc-zoom', String(Z)); } catch (e) {}
+  }
+  document.getElementById('zin').onclick = () => { applyZoom(Z + 0.1); beep(660); };
+  document.getElementById('zout').onclick = () => { applyZoom(Z - 0.1); beep(440); };
+  applyZoom(Z);
+
+  /* ---------- الصوت ---------- */
+  let AC = null, VOL = 0.35, MUTED = false;
+  try {
+    VOL = Number(localStorage.getItem('azzouz-pc-vol') ?? 0.35);
+    MUTED = localStorage.getItem('azzouz-pc-mute') === '1';
+  } catch (e) {}
+  const volEl = document.getElementById('vol'), muteEl = document.getElementById('mute');
+  volEl.value = Math.round(VOL * 100);
+  muteEl.textContent = MUTED ? '🔇' : '🔊';
+  function ctx() {
+    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+    return AC;
+  }
+  function beep(freq, dur) {
+    if (MUTED || VOL <= 0) return;
+    const c = ctx(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = freq || 520;
+    g.gain.value = VOL * 0.09;
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + (dur || 0.06));
+  }
+  window.__beep = beep;
+  volEl.oninput = () => {
+    VOL = Number(volEl.value) / 100;
+    try { localStorage.setItem('azzouz-pc-vol', String(VOL)); } catch (e) {}
+    if (VOL > 0 && MUTED) { MUTED = false; muteEl.textContent = '🔊'; try { localStorage.setItem('azzouz-pc-mute','0'); } catch(e){} }
+    beep(700);
+  };
+  muteEl.onclick = () => {
+    MUTED = !MUTED;
+    muteEl.textContent = MUTED ? '🔇' : '🔊';
+    try { localStorage.setItem('azzouz-pc-mute', MUTED ? '1' : '0'); } catch (e) {}
+    if (!MUTED) beep(760);
+  };
+  document.addEventListener('click', e => {
+    if (e.target.closest('.ico')) beep(620, 0.05);
+    if (e.target.closest('#dock a')) beep(560, 0.05);
+  }, true);
+
+  /* ---------- البحث الصوتي ---------- */
+  const mic = document.getElementById('mic');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  mic.onclick = () => {
+    if (!SR) { mic.textContent = '🎤 غير مدعوم'; setTimeout(() => mic.textContent = '🎤 بحث صوتي', 2000); return; }
+    const r = new SR();
+    r.lang = 'ar-MA'; r.interimResults = false; r.maxAlternatives = 3;
+    mic.textContent = '🎙️ كنسمع…'; beep(880, 0.08);
+    r.onresult = ev => {
+      const said = (ev.results[0][0].transcript || '').trim();
+      mic.textContent = '🎤 بحث صوتي';
+      handleVoice(said);
+    };
+    r.onerror = () => { mic.textContent = '🎤 ما سمعتش'; setTimeout(() => mic.textContent = '🎤 بحث صوتي', 1800); };
+    r.onend = () => { mic.textContent = '🎤 بحث صوتي'; };
+    try { r.start(); } catch (e) { mic.textContent = '🎤 عاود'; }
+  };
+  function handleVoice(said) {
+    const q = said.toLowerCase();
+    const map = [
+      [['حاسبة', 'حساب', 'calculator', 'calc'], './calculator.html', 'Calc'],
+      [['كمي', 'كمومي', 'كوانتم', 'qlab'], './qlab.html', 'QLab كمي'],
+      [['عددي', 'مصفوفة', 'scilab', 'رياضيات'], './sci.html', 'SciLab عددي'],
+      [['طرفية', 'تيرمينال', 'terminal'], './term.html', 'Terminal'],
+      [['هاكر', 'hacker', 'تيرمينال هاك'], './hacker.html', 'Hacker'],
+      [['جاسوس', 'مراقبة', 'spy'], './spy.html', 'Spy'],
+      [['ذكاء', 'azzouz ai', 'شات', 'ai'], './azzouz-ai.html', 'AZZOUZ AI'],
+      [['حاسوب', 'كمبيوتر', 'computer'], './computer.html', 'AZZOUZ PC'],
+      [['أدوات', 'كل الأدوات', 'apps'], './apps.html', 'كل الأدوات'],
+      [['tiktok', 'تيك توك'], './tk.html', 'TikTok'],
+      [['github', 'جيت هاب'], './github-studios.html', 'GitHub']
+    ];
+    for (const [keys, url, name] of map) {
+      if (keys.some(k => q.includes(k))) {
+        openWin(name, url);
+        if (window.speechSynthesis) {
+          const u = new SpeechSynthesisUtterance('فتحت ' + name);
+          u.lang = 'ar-MA'; u.volume = MUTED ? 0 : VOL; speechSynthesis.speak(u);
+        }
+        return;
+      }
+    }
+    openWin('AZZOUZ AI', './azzouz-ai.html?q=' + encodeURIComponent(said));
+    if (window.speechSynthesis) {
+      const u = new SpeechSynthesisUtterance('ما لقيتش تطبيق، فتحت الذكاء الاصطناعي');
+      u.lang = 'ar-MA'; u.volume = MUTED ? 0 : VOL; speechSynthesis.speak(u);
+    }
+  }
+
+  /* ---------- شاشة كاملة ---------- */
+  document.getElementById('full').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+
+  /* ---------- اختصارات ---------- */
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=')) { e.preventDefault(); applyZoom(Z + 0.1); }
+    if ((e.ctrlKey || e.metaKey) && e.key === '-') { e.preventDefault(); applyZoom(Z - 0.1); }
+    if ((e.ctrlKey || e.metaKey) && e.key === '0') { e.preventDefault(); applyZoom(1); }
+  });
+
+  setTimeout(() => beep(520, 0.1), 400);
+  setTimeout(() => beep(780, 0.12), 640);
 })();
 </script>
 </body></html>
